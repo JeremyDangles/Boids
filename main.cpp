@@ -4,7 +4,7 @@
 const int screenWidth = 800;
 const int screenHeight = 800;
 
-const int numberOfBoids = 10;
+const int numberOfBoids = 100;
 const float spawnRadius = 100.0f;
 const double mathPI = 3.14159265358979323846;
 
@@ -26,7 +26,7 @@ struct Boid
 Vector2 CircleSpawnPosition(Vector2 center, int index, int count, float radius);
 Vector2 GenerateRandomDirection();
 Vector2 UpdatePosition(Vector2 position, Vector2 moveDirection, float speed, float deltaTime);
-Vector2 UpdateMoveDirection(Vector2 position, Vector2 moveDirection, Boid& boid);
+Vector2 BounceOnEdges(Vector2 position, Vector2 moveDirection, Boid& boid);
 Color ColourChanger(int index);
 Vector2 Align(const Boid* boids, int selfIndex);
 float DistanceBetween(Vector2 a, Vector2 b);
@@ -54,9 +54,9 @@ int main (void)
 
         for (int i = 0; i < numberOfBoids; i++)
         {
-            boids[i].position = UpdatePosition(boids[i].position, boids[i].moveDirection, speed, deltaTime);
-            //boids[i].moveDirection = UpdateMoveDirection(boids[i].position, boids[i].moveDirection, boids[i]);
             boids[i].moveDirection = Align(boids, i);
+            boids[i].position = UpdatePosition(boids[i].position, boids[i].moveDirection, speed, deltaTime);
+            //boids[i].moveDirection = BounceOnEdges(boids[i].position, boids[i].moveDirection, boids[i]);
         }
         
         BeginDrawing();
@@ -76,28 +76,41 @@ int main (void)
 
 Vector2 Align(const Boid* boids, int selfIndex)
 {
-    Vector2 steeringDirection;
-
     float totalX = 0;
     float totalY = 0;
+    int neighbours = 0;
 
     for (int i = 0; i < numberOfBoids; i++)
     {
-        if (DistanceBetween(boids[selfIndex].position, boids[i].position) < awarenessRadius && selfIndex != i)
+        if (i == selfIndex)
+        {
+            continue;
+        }
+
+        if (DistanceBetween(boids[selfIndex].position, boids[i].position) < awarenessRadius)
         {
             totalX += boids[i].moveDirection.x;
             totalY += boids[i].moveDirection.y;
+            ++neighbours;
         }
     }   
-    float averageX = totalX / numberOfBoids;
-    float averageY = totalY / numberOfBoids;
 
-    steeringDirection = { averageX, averageY };
-    steeringDirection.x = steeringDirection.x - boids[selfIndex].moveDirection.x;
-    steeringDirection.y = steeringDirection.y - boids[selfIndex].moveDirection.y;
+    if (neighbours == 0)
+    {
+        return boids[selfIndex].moveDirection;
+    }
 
-    return steeringDirection;
+    float averageX = totalX / neighbours;
+    float averageY = totalY / neighbours;
 
+    float magnitude = std::sqrt(averageX * averageX + averageY * averageY);
+    if (magnitude > 0)
+    {
+        averageX /= magnitude;
+        averageY /= magnitude;
+    }
+
+    return { averageX, averageY };
 }
 
 float DistanceBetween(Vector2 a, Vector2 b)
@@ -152,7 +165,7 @@ Vector2 UpdatePosition(Vector2 position, Vector2 moveDirection, float speed, flo
     return { position.x + (moveDirection.x * speed * deltaTime), position.y + (moveDirection.y * speed * deltaTime) };
 }
 
-Vector2 UpdateMoveDirection(Vector2 position, Vector2 moveDirection, Boid& boid)
+Vector2 BounceOnEdges(Vector2 position, Vector2 moveDirection, Boid& boid)
 {
     Vector2 newDirection = moveDirection;
     bool bounced = false;
